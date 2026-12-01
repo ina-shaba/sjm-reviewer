@@ -1,0 +1,14 @@
+{
+  "version": "v8",
+  "mode": "tags",
+  "adds": "Frozen candidate, assembled per criterion from the best development results: Coverage v6, Connections v6, Change over time v7, plus Trade-offs v7 with a first pass that looks for cells containing both a gain and a cost of the same feature (in v7 the model claimed both sides for only 2 of 146 candidates). Coverage and Connections are byte-identical to v6, Change over time to v7.",
+  "views": {
+    "connections": "by_phase"
+  },
+  "schema_variants": {
+    "coverage": "v6",
+    "connections": "v6",
+    "change_over_time": "v7",
+    "trade_offs": "v7"
+  }
+}

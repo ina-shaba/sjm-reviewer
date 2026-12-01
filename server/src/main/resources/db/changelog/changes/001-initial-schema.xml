@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="001-initial-schema" author="sjm-reviewer">
+        <createTable tableName="team_map">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="team" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="team_map" indexName="idx_team_map_source">
+            <column name="source"/>
+        </createIndex>
+
+        <createTable tableName="map_version">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="map_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_map_version_map" referencedTableName="team_map"
+                             referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="version_number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="filename" type="VARCHAR(300)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="stored_path" type="VARCHAR(1000)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content_hash" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="grid_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="info_json" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="map_version" columnNames="map_id, version_number"
+                             constraintName="uq_map_version_number"/>
+
+        <createTable tableName="map_check">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="version_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_map_check_version" referencedTableName="map_version"
+                             referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="criterion" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attempts" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="error" type="TEXT"/>
+            <column name="result_json" type="TEXT"/>
+            <column name="model" type="VARCHAR(200)"/>
+            <column name="prompt_version" type="VARCHAR(50)"/>
+            <column name="seconds" type="DOUBLE PRECISION"/>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="finished_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+        <addUniqueConstraint tableName="map_check" columnNames="version_id, criterion"
+                             constraintName="uq_map_check_criterion"/>
+        <createIndex tableName="map_check" indexName="idx_map_check_status">
+            <column name="status"/>
+        </createIndex>
+
+        <createTable tableName="map_review">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="version_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_map_review_version" referencedTableName="map_version"
+                             referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="criterion" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="level_value" type="INT"/>
+            <column name="note" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="feedback_json" type="TEXT"/>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="map_review" columnNames="version_id, criterion"
+                             constraintName="uq_map_review_criterion"/>
+    </changeSet>
+</databaseChangeLog>

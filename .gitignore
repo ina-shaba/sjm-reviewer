@@ -1,0 +1,22 @@
+# student data never goes into git
+data/
+*.xlsx
+*.xls
+*.csv
+!bridge/tests/fixtures/*.csv
+*.log
+
+server/build/
+server/.gradle/
+server/src/main/resources/static/
+client/dist/
+node_modules/
+__pycache__/
+*.pyc
+
+.venv/
+.env
+.env.*
+.idea/
+.vscode/
+.DS_Store

@@ -1,0 +1,75 @@
+@import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/source-serif-4";
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, serif;
+
+  --color-paper: #f7f8f6;
+  --color-surface: #ffffff;
+  --color-ink: #1f2933;
+  --color-muted: #5a6b7b;
+  --color-faint: #647483; /* lightest grey that still has 4.5:1 contrast (WCAG AA) */
+  --color-rule: #e3e6e1;
+  --color-rule-strong: #cdd3cc;
+  --color-hover: #eef0ec;
+
+  --color-coverage: #e64980;
+  --color-coverage-tint: #fdedf3;
+  --color-coverage-ink: #a61e4d;
+  --color-connections: #1c7ed6;
+  --color-connections-tint: #e8f2fc;
+  --color-connections-ink: #1864ab;
+  --color-change: #e8820c;
+  --color-change-tint: #fdf2e6;
+  --color-change-ink: #a3570a;
+  --color-tradeoffs: #0ca678;
+  --color-tradeoffs-tint: #e6f6f1;
+  --color-tradeoffs-ink: #087f5b;
+
+  --color-warn-ink: #8a5a00;
+  --color-danger: #b42318;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+    }
+  }
+}
+
+.mark-coverage,
+.mark-connections,
+.mark-change,
+.mark-tradeoffs {
+  border-radius: 2px;
+  padding: 0 1px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.mark-coverage { background: color-mix(in srgb, var(--color-coverage) 22%, transparent); }
+.mark-connections { background: color-mix(in srgb, var(--color-connections) 20%, transparent); }
+.mark-change { background: color-mix(in srgb, var(--color-change) 24%, transparent); }
+.mark-tradeoffs { background: color-mix(in srgb, var(--color-tradeoffs) 22%, transparent); }

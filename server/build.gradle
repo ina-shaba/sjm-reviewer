@@ -1,0 +1,73 @@
+plugins {
+	id "java"
+	id "org.springframework.boot" version "4.1.1"
+	id "io.spring.dependency-management" version "1.1.7"
+	id "com.diffplug.spotless" version "8.10.3"
+}
+
+group = "de.tum.cit.aet"
+version = "1.0.0"
+description = "SJM Reviewer"
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+configurations.configureEach {
+	if (it.name == "compileClasspath" || it.name == "testCompileClasspath") {
+		exclude group: "com.fasterxml.jackson.core", module: "jackson-databind"
+	}
+}
+
+dependencies {
+	implementation "org.springframework.boot:spring-boot-starter-webmvc"
+	implementation "org.springframework.boot:spring-boot-starter-data-jpa"
+	implementation "org.springframework.boot:spring-boot-starter-security"
+	implementation "org.springframework.boot:spring-boot-starter-actuator"
+	implementation "org.springframework.boot:spring-boot-starter-liquibase"
+	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1"
+	runtimeOnly "org.postgresql:postgresql"
+
+	testImplementation "org.springframework.boot:spring-boot-starter-test"
+	testImplementation "org.springframework.boot:spring-boot-starter-webmvc-test"
+	testImplementation "org.testcontainers:testcontainers-junit-jupiter:${test_container_version}"
+	testImplementation "org.testcontainers:testcontainers-postgresql:${test_container_version}"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+springBoot {
+	mainClass = "de.tum.cit.aet.sjmreviewer.SjmReviewerApplication"
+}
+
+tasks.named("test") {
+	useJUnitPlatform()
+	systemProperty "app.test.python", System.getenv("APP_TEST_PYTHON") ?: "python3"
+}
+
+spotless {
+	java {
+		target "src/*/java/**/*.java"
+		removeUnusedImports()
+		importOrder("", "jakarta", "javax", "java")
+		trimTrailingWhitespace()
+		endWithNewline()
+		leadingSpacesToTabs()
+	}
+}
+
+if (project.hasProperty("client")) {
+	tasks.register("buildClient", Exec) {
+		workingDir file("../client")
+		commandLine "npm", "run", "build"
+	}
+	tasks.named("processResources", ProcessResources) {
+		dependsOn "buildClient"
+		from(file("../client/dist")) { into "static" }
+	}
+}

@@ -1,0 +1,555 @@
+openapi: 3.1.0
+info:
+  title: SJM Reviewer API
+  version: 1.0.0
+  description: >
+    The contract between the client and the server. The client's TypeScript code is generated from this file
+    (client: npm run generate:api), and the server's records in dto/ApiModels.java mirror it.
+    Every request that changes something must send the header "X-Requested-With: sjm-reviewer".
+servers:
+  - url: /
+paths:
+  /api/sources:
+    get:
+      operationId: listSources
+      tags: [maps]
+      responses:
+        '200':
+          description: Every source label in use, sorted
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+  /api/maps:
+    get:
+      operationId: listMaps
+      tags: [maps]
+      parameters:
+        - { name: source, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: One entry per map, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MapSummary' }
+  /api/maps/{mapId}:
+    get:
+      operationId: getMap
+      tags: [maps]
+      parameters:
+        - { name: mapId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: versionId, in: query, required: false, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: The map with one version (the latest unless versionId is given)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MapDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteMap
+      tags: [maps]
+      parameters:
+        - { name: mapId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '204': { description: The map, all its versions, checks and reviews are deleted }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: renameMap
+      tags: [maps]
+      parameters:
+        - { name: mapId, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MapRename' }
+      responses:
+        '204': { description: The map has the new name; files with this name become its new versions }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/imports:
+    post:
+      operationId: startImport
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  items: { type: string, format: binary }
+                source: { type: string }
+      responses:
+        '200':
+          description: What each file contains. Nothing is saved until the import is confirmed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        '400': { $ref: '#/components/responses/Problem' }
+  /api/imports/{importId}/preview:
+    post:
+      operationId: previewImport
+      tags: [imports]
+      description: >
+        The same files seen with another source or other team names: which files become new versions of which
+        maps. Nothing is saved.
+      parameters:
+        - { name: importId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportConfirm' }
+      responses:
+        '200':
+          description: What each file contains and which map it would become
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/imports/{importId}:
+    post:
+      operationId: confirmImport
+      tags: [imports]
+      parameters:
+        - { name: importId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportConfirm' }
+      responses:
+        '200':
+          description: The chosen files are saved as maps or new versions, and their checks are queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: cancelImport
+      tags: [imports]
+      parameters:
+        - { name: importId, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: The uploaded files are discarded }
+  /api/versions/{versionId}/reviews/{criterion}:
+    put:
+      operationId: saveReview
+      tags: [reviews]
+      parameters:
+        - { name: versionId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: criterion, in: path, required: true, schema: { $ref: '#/components/schemas/Criterion' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Review' }
+      responses:
+        '200':
+          description: The saved review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/versions/{versionId}/checks:
+    post:
+      operationId: startChecks
+      tags: [checks]
+      parameters:
+        - { name: versionId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '204': { description: Failed or held-back criteria of this version are queued again }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/export:
+    get:
+      operationId: exportScores
+      tags: [export]
+      parameters:
+        - { name: source, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: One row per map (latest version) with the model's levels and the reviewer's
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+  /api/model:
+    get:
+      operationId: getModel
+      tags: [model]
+      description: >
+        The model the checks use, its server, which key, and whether the server accepts the key and offers the model.
+        It only asks the server for its list of models: no model call, no tokens.
+      responses:
+        '200':
+          description: The model, its server and its key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModelStatus' }
+    put:
+      operationId: saveModel
+      tags: [model]
+      description: >
+        Saves the model server, the model and, if one is sent, the server's key in the app; the checks use them instead
+        of the server's LLM_BASE_URL, LLM_MODEL and LLM_API_KEY. They are tried first: a key the server does not accept,
+        or a model it does not offer, is not saved, and the settings in use stay. A server that cannot be reached is
+        saved anyway, with the problem shown. When they work, failed checks start again. A key is never sent back, only
+        its last four characters, and it only ever goes to the server it was saved for.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModelChoice' }
+      responses:
+        '200':
+          description: The model, its server and its key, now the saved ones
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModelStatus' }
+        '400': { $ref: '#/components/responses/Problem' }
+  /api/model/try:
+    post:
+      operationId: tryModelServer
+      tags: [model]
+      description: >
+        Whether a model server answers and accepts the key, and which models it offers, before it is chosen. Nothing is
+        saved. Without a key in the request, the key saved for this server is tried, if there is one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModelServerTry' }
+      responses:
+        '200':
+          description: What the server answered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModelOffer' }
+        '400': { $ref: '#/components/responses/Problem' }
+  /api/model/key:
+    delete:
+      operationId: deleteModelKey
+      tags: [model]
+      responses:
+        '200':
+          description: >
+            The key saved in the app for the server in use is deleted; the checks use the server's LLM_API_KEY again,
+            if it is for the same server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModelStatus' }
+components:
+  responses:
+    Problem:
+      description: What went wrong, in plain words
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    ApiError:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    Criterion:
+      type: string
+      enum: [coverage, connections, change_over_time, trade_offs]
+    MapStatus:
+      type: object
+      required: [kind, done]
+      properties:
+        kind:
+          type: string
+          enum: [waiting, checking, checked, problem, failed]
+        done:
+          type: integer
+          description: criteria checked so far, 0 to 4
+        message:
+          type: [string, 'null']
+    CriterionLevel:
+      type: object
+      required: [criterion, unsure]
+      properties:
+        criterion: { $ref: '#/components/schemas/Criterion' }
+        model: { type: [integer, 'null'], minimum: 0, maximum: 3 }
+        unsure: { type: boolean }
+        yours: { type: [integer, 'null'], minimum: 0, maximum: 3 }
+    MapSummary:
+      type: object
+      required: [id, team, source, latestVersionId, versionNumber, versionCount, addedAt, status, levels, reviewed]
+      properties:
+        id: { type: integer, format: int64 }
+        team: { type: string }
+        source: { type: string }
+        latestVersionId: { type: integer, format: int64 }
+        versionNumber: { type: integer }
+        versionCount: { type: integer }
+        addedAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/MapStatus' }
+        levels:
+          type: array
+          items: { $ref: '#/components/schemas/CriterionLevel' }
+        reviewed:
+          type: boolean
+          description: true when the reviewer set a level for all four criteria of the latest version
+    MapRename:
+      type: object
+      required: [team]
+      properties:
+        team: { type: string, description: 'the new name, unique within the source of the map' }
+    Phase:
+      type: object
+      required: [col, name]
+      properties:
+        col: { type: string, description: 'the column letter, e.g. "C"' }
+        name: { type: string }
+    GridRow:
+      type: object
+      required: [row, layer, cells]
+      properties:
+        row: { type: integer }
+        layer: { type: string }
+        group: { type: [string, 'null'] }
+        cells:
+          type: object
+          additionalProperties: { type: string }
+          description: text by column letter
+    Grid:
+      type: object
+      required: [phases, rows]
+      properties:
+        phases:
+          type: array
+          items: { $ref: '#/components/schemas/Phase' }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/GridRow' }
+        users:
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/GridRow' }
+          description: the user group table above the phases (header row first), as the model reads it
+    EvidenceItem:
+      type: object
+      required: [cell, quote]
+      properties:
+        cell: { type: string, description: 'the cell, e.g. "D12"' }
+        quote: { type: string, description: the words the model quoted from that cell }
+    Feedback:
+      type: object
+      required: [shows, missing, question]
+      properties:
+        shows: { type: string }
+        missing: { type: string }
+        question: { type: string }
+    CheckResult:
+      type: object
+      required: [level, runs, unsure, why, evidence, feedback, model, promptVersion]
+      properties:
+        level: { type: integer, minimum: 0, maximum: 3 }
+        runs:
+          type: array
+          items: { type: integer }
+        unsure: { type: boolean }
+        why: { type: string, description: the reason for the level, in the framework's words }
+        evidence:
+          type: array
+          items: { $ref: '#/components/schemas/EvidenceItem' }
+        feedback: { $ref: '#/components/schemas/Feedback' }
+        model: { type: string }
+        promptVersion: { type: string }
+    Review:
+      type: object
+      required: [note]
+      properties:
+        level: { type: [integer, 'null'], minimum: 0, maximum: 3 }
+        note: { type: string }
+        feedback:
+          oneOf:
+            - { $ref: '#/components/schemas/Feedback' }
+            - { type: 'null' }
+          description: the reviewer's edited feedback, or null to use the generated one
+        updatedAt: { type: [string, 'null'], format: date-time }
+    CriterionView:
+      type: object
+      required: [criterion, status, review]
+      properties:
+        criterion: { $ref: '#/components/schemas/Criterion' }
+        status:
+          type: string
+          enum: [queued, running, done, failed, held]
+        error: { type: [string, 'null'] }
+        result:
+          oneOf:
+            - { $ref: '#/components/schemas/CheckResult' }
+            - { type: 'null' }
+        review: { $ref: '#/components/schemas/Review' }
+    VersionInfo:
+      type: object
+      required: [id, number, addedAt, filename]
+      properties:
+        id: { type: integer, format: int64 }
+        number: { type: integer }
+        addedAt: { type: string, format: date-time }
+        filename: { type: string }
+    MapDetail:
+      type: object
+      required: [id, team, source, versions, version, warnings, problems, grid, criteria]
+      properties:
+        id: { type: integer, format: int64 }
+        team: { type: string }
+        source: { type: string }
+        versions:
+          type: array
+          items: { $ref: '#/components/schemas/VersionInfo' }
+        version: { $ref: '#/components/schemas/VersionInfo' }
+        warnings:
+          type: array
+          items: { type: string }
+          description: notes from the import that do not stop the check
+        problems:
+          type: array
+          items: { type: string }
+          description: what holds the check back until the map is fixed (or the reviewer starts it)
+        grid: { $ref: '#/components/schemas/Grid' }
+        criteria:
+          type: array
+          items: { $ref: '#/components/schemas/CriterionView' }
+    ExistingMap:
+      type: object
+      required: [id, team]
+      properties:
+        id: { type: integer, format: int64 }
+        team: { type: string }
+    ImportFile:
+      type: object
+      required: [fileId, filename, phases, groups, layers, warnings, problems, unchanged]
+      properties:
+        fileId: { type: string }
+        filename: { type: string }
+        team:
+          type: [string, 'null']
+          description: the name it is saved under - the one typed in the preview, else the one in the file, else the file name
+        phases: { type: integer }
+        groups: { type: integer }
+        layers: { type: integer }
+        warnings:
+          type: array
+          items: { type: string }
+          description: things to fix that do not stop the check
+        problems:
+          type: array
+          items: { type: string }
+          description: things that hold the check back until the map is fixed
+        error: { type: [string, 'null'], description: the file could not be read at all }
+        existingMap:
+          oneOf:
+            - { $ref: '#/components/schemas/ExistingMap' }
+            - { type: 'null' }
+          description: the map this file becomes a new version of (same source and team)
+        unchanged: { type: boolean, description: identical to the latest version of existingMap }
+    ImportPreview:
+      type: object
+      required: [importId, files]
+      properties:
+        importId: { type: string }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/ImportFile' }
+    ImportChoice:
+      type: object
+      required: [fileId, team, include]
+      properties:
+        fileId: { type: string }
+        team: { type: string }
+        include: { type: boolean }
+    ImportConfirm:
+      type: object
+      required: [source, files]
+      properties:
+        source: { type: string }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/ImportChoice' }
+    ImportResult:
+      type: object
+      required: [added, newVersions, unchanged, skipped]
+      properties:
+        added: { type: integer, description: new maps }
+        newVersions: { type: integer, description: new versions of maps that existed }
+        unchanged: { type: integer, description: files identical to the latest version, not saved again }
+        skipped: { type: integer, description: files left out or unreadable }
+    ModelStatus:
+      type: object
+      required: [model, server, baseUrl, chosenIn, keySource, connected, models, servers]
+      properties:
+        model: { type: string, description: 'the model the checks use, e.g. "openai/gpt-oss-120b"' }
+        server: { type: string, description: 'where it runs, e.g. "logos.aet.cit.tum.de"' }
+        baseUrl: { type: string, description: 'the server''s address, e.g. "https://logos.aet.cit.tum.de/v1"' }
+        chosenIn:
+          type: string
+          enum: [app, server]
+          description: app - the server and model saved in the app; server - the server's LLM_BASE_URL and LLM_MODEL
+        keySource:
+          type: string
+          enum: [app, server, none]
+          description: app - saved in the app for this server; server - the server's LLM_API_KEY; none - no key
+        keyEnding: { type: [string, 'null'], description: the last four characters of the key saved in the app }
+        keySavedAt: { type: [string, 'null'], format: date-time }
+        connected: { type: boolean, description: the model server accepts the key and offers the model }
+        message: { type: [string, 'null'], description: 'what is wrong when not connected, in plain words' }
+        models:
+          type: array
+          items: { type: string }
+          description: the models the server offers; empty when it could not be asked
+        servers:
+          type: array
+          items: { $ref: '#/components/schemas/ModelServer' }
+          description: the servers to choose from, besides any other address
+    ModelServer:
+      type: object
+      required: [name, baseUrl, needsKey]
+      properties:
+        name: { type: string, description: 'e.g. "Logos"' }
+        baseUrl: { type: string }
+        needsKey: { type: boolean, description: 'Logos needs a key, LM Studio does not' }
+    ModelChoice:
+      type: object
+      required: [baseUrl, model]
+      properties:
+        baseUrl: { type: string }
+        model: { type: string }
+        key: { type: [string, 'null'], description: a new key for this server; none keeps the one saved for it }
+    ModelServerTry:
+      type: object
+      required: [baseUrl]
+      properties:
+        baseUrl: { type: string }
+        key: { type: [string, 'null'], description: the key to try; none tries the one saved for this server }
+    ModelOffer:
+      type: object
+      required: [server, connected, models, keySource]
+      properties:
+        server: { type: string }
+        connected: { type: boolean, description: the server answers and accepts the key }
+        message: { type: [string, 'null'], description: 'what is wrong when not connected, in plain words' }
+        models:
+          type: array
+          items: { type: string }
+        keySource:
+          type: string
+          enum: [new, app, server, none]
+          description: >
+            the key that was tried: new - the one in the request; app - saved in the app for this server; server - the
+            server's LLM_API_KEY; none - no key
+        keyEnding: { type: [string, 'null'], description: the last four characters of the key saved for this server }

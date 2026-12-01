@@ -1,0 +1,46 @@
+name: sjm-reviewer
+
+services:
+  db:
+    image: postgres:18.6-alpine
+    environment:
+      POSTGRES_DB: sjm_reviewer
+      POSTGRES_USER: sjm_reviewer
+      POSTGRES_PASSWORD: sjm_reviewer
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d sjm_reviewer -U sjm_reviewer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: sjm-reviewer
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/sjm_reviewer
+      SPRING_DATASOURCE_USERNAME: sjm_reviewer
+      SPRING_DATASOURCE_PASSWORD: sjm_reviewer
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:1234/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-local}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
+      REASONING_EFFORT: ${REASONING_EFFORT:-}
+      APP_MAX_PARALLEL: ${APP_MAX_PARALLEL:-1}
+      APP_LM_STUDIO_URL: http://host.docker.internal:1234/v1
+      APP_LOOPBACK_PUBLISHED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+# "docker compose down -v" deletes these, with all maps and reviews
+volumes:
+  db:
+  data:

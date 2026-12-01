@@ -1,0 +1,22 @@
+name: sjm-reviewer-dev
+
+services:
+  db:
+    image: postgres:18.6-alpine
+    environment:
+      POSTGRES_DB: sjm_reviewer
+      POSTGRES_USER: sjm_reviewer
+      POSTGRES_PASSWORD: sjm_reviewer
+      PGDATA: /var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d sjm_reviewer -U sjm_reviewer"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db:
